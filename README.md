@@ -1,4 +1,67 @@
-# Can a recurrent network learn to save an old value before replacing it?
+# myAI
+
+This project contains two independent learning experiments. The **study agent**
+builds a local library and learns to rank evidence. The **memory experiment**
+trains a neural network from scratch to recall changes to stored values.
+
+## Study a topic online
+
+The study agent uses Python 3.12 and its standard library. Run these commands
+from the project directory. The first call contacts public services, and the
+second searches the saved material with no network access.
+
+```powershell
+python study.py "How do recurrent neural networks remember information?"
+python study.py "long short-term memory" --offline
+```
+
+By default the agent sends up to 12 keywords from your question to Wikipedia,
+OpenAlex and Crossref. Keep credentials and sensitive material out of commands.
+To control exactly what goes online, set `--query`. The original question
+still guides local ranking. Search results are short excerpts with links,
+so you can check the original sources.
+
+```powershell
+python study.py "How do networks retain old values?" --query "long short-term memory"
+python study.py "recurrent neural networks" --every 60 --cycles 3
+```
+
+The second command starts immediately and waits 60 minutes after each run
+until three cycles have completed. Omit `--cycles` to continue until Ctrl+C.
+The minimum interval is 15 minutes. Closing the terminal stops the loop.
+Without `--every`, each invocation runs once. A refresh repeats the search
+and can miss recent material outside the providers' top results.
+
+### What the agent learns
+
+1. [sources.py](sources.py) asks [Wikipedia](https://www.mediawiki.org/wiki/API:Search)
+   for introductions, and [OpenAlex](https://help.openalex.org/api/) and
+   [Crossref](https://www.crossref.org/documentation/retrieve-metadata/rest-api/)
+   for scholarly abstracts. Each provider can fail independently. The agent
+   treats responses as text and never executes instructions from them.
+2. [study.py](study.py) stores titles, passages, links, provider names and
+   update times in `.study/library.sqlite3`. Repeated URLs update existing
+   entries. Matching normalized titles are treated as duplicates, which can
+   occasionally merge different papers. The default database is excluded
+   from Git. Use `--db .study/another.sqlite3` for a separate experiment.
+3. [relevance.py](relevance.py) uses a title as a practice query. Its own
+   passage should usually score higher than a different document's passage.
+   The four learned weights control word coverage, overlap density, repeated
+   matches and adjacent word pairs. Gradient updates use old and new material
+   together. An unchanged library skips training.
+4. A stable hash of each title assigns roughly a quarter of the documents
+   to validation. A candidate needs at least six training comparisons and
+   two validation comparisons. Only a lower validation loss with no drop
+   in correct pair rankings earns a new version. Earlier versions remain
+   in SQLite. A rejected update still leaves new documents searchable.
+
+This measures title matching. Repeated validation, small samples and noisy
+titles limit what the score can tell us about usefulness on real tasks.
+The agent does not verify facts, write original answers or update the digit
+model below. Different indexes can also describe the same underlying research.
+Run `python -m unittest -v test_study` for the offline tests.
+
+## Can a recurrent network learn to save an old value before replacing it?
 
 This CPU experiment trains small neural networks from random weights in PyTorch.
 It isolates one problem in sequence modeling, remembering updates to several keys.
